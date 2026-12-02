@@ -173,12 +173,16 @@ def _fallback_dictionary(rng: np.random.Generator) -> pd.DataFrame:
 
 def build_shade_master(force: bool = False) -> pd.DataFrame:
     """Return shade records derived from the approved factory workbook."""
-    if not os.path.exists(C.MASTER_CSV) or not os.path.exists(C.SHADE_MASTER_CSV):
+    if os.path.exists(C.SHADE_MASTER_CSV) and not force:
+        return pd.read_csv(C.SHADE_MASTER_CSV)
+
+    if os.path.exists(C.REAL_DATA_XLSX):
         try:
             from .factory_data import import_real_data
         except ImportError:
             from factory_data import import_real_data
         import_real_data()
+
     if not os.path.exists(C.SHADE_MASTER_CSV):
         raise FileNotFoundError(
             "Real shade records are missing. Run: python src/factory_data.py")
