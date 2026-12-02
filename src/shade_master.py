@@ -172,55 +172,17 @@ def _fallback_dictionary(rng: np.random.Generator) -> pd.DataFrame:
 
 
 def build_shade_master(force: bool = False) -> pd.DataFrame:
-    """Load (or build) and cache the shade master table."""
-    if (not force) and os.path.exists(C.SHADE_MASTER_CSV):
-        return pd.read_csv(C.SHADE_MASTER_CSV)
-
-    rng = np.random.default_rng(C.RANDOM_SEED)
-
-    df = None
-    src = _find_source()
-    if src:
+    """Return shade records derived from the approved factory workbook."""
+    if not os.path.exists(C.MASTER_CSV) or not os.path.exists(C.SHADE_MASTER_CSV):
         try:
-            raw = pd.read_excel(src)
-            cols = {_ascii(c).lower(): c for c in raw.columns}
-            name_c = cols.get("shade name")
-            fam_c = cols.get("shade family")
-            dep_c = cols.get("depth class")
-            dir_c = cols.get("typical colour direction") or cols.get("typical color direction")
-            if name_c and fam_c and dep_c:
-                df = pd.DataFrame({
-                    "shade_no": range(1, len(raw) + 1),
-                    "shade_name": raw[name_c].map(_ascii),
-                    "shade_family": raw[fam_c].map(_ascii),
-                    "depth_label": raw[dep_c].map(_ascii),
-                    "colour_direction": (raw[dir_c].map(_ascii) if dir_c else ""),
-                })
-                print(f"[shade_master] loaded {len(df)} shades from {os.path.basename(src)}")
-        except Exception as exc:        # permission / corrupt workbook
-            print(f"[shade_master] could not read workbook ({exc.__class__.__name__}: {exc});"
-                  " falling back to procedural dictionary")
-            df = None
-
-    if df is None:
-        df = _fallback_dictionary(rng)
-        print(f"[shade_master] built procedural dictionary of {len(df)} shades")
-
-    df["shade_family"] = df["shade_family"].map(_norm_family)
-    df["depth_class"] = df["depth_label"].map(_norm_depth)
-    df["shade_code"] = [_shade_code(n, i) for i, n in
-                        zip(df["shade_no"], df["shade_name"])]
-    df["n_dyes_typical"] = [
-        _typical_n_dyes(f, d, rng)
-        for f, d in zip(df["shade_family"], df["depth_class"])
-    ]
-    df["criticality"] = df["shade_family"].map(C.FAMILY_CRITICALITY).fillna(0.6)
-
-    df = df[["shade_no", "shade_code", "shade_name", "shade_family",
-             "depth_label", "depth_class", "colour_direction",
-             "n_dyes_typical", "criticality"]]
-    df.to_csv(C.SHADE_MASTER_CSV, index=False)
-    return df
+            from .factory_data import import_real_data
+        except ImportError:
+            from factory_data import import_real_data
+        import_real_data()
+    if not os.path.exists(C.SHADE_MASTER_CSV):
+        raise FileNotFoundError(
+            "Real shade records are missing. Run: python src/factory_data.py")
+    return pd.read_csv(C.SHADE_MASTER_CSV)
 
 
 if __name__ == "__main__":

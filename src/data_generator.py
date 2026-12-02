@@ -1,8 +1,10 @@
 """
-data_generator.py  --  STEP 1 of the research pipeline
-======================================================
-Physics-grounded synthetic data generator for multi-stage textile dye-house
-scale-up.
+data_generator.py -- compatibility entry point for the real-data workflow
+==========================================================================
+
+The active pipeline imports approved factory job cards using factory_data.py.
+Older synthetic-generation helpers remain below for historical reference, but
+main() and run_all.py do not use them.
 
 Why synthetic data
 ------------------
@@ -738,36 +740,12 @@ def write_summary_tables(df: pd.DataFrame) -> None:
 
 
 def main() -> pd.DataFrame:
-    print("=" * 78)
-    print("STEP 1  Synthetic dataset generation engine")
-    print("=" * 78)
-    df = generate_dataset()
-    C.write_csv(df, C.MASTER_CSV)
-    print(f"\n[generator] wrote {C.MASTER_CSV}")
-    print(f"[generator] shape = {df.shape[0]} records x {df.shape[1]} columns")
-
-    export_factory_format(df)
-    print(f"[generator] wrote {C.FACTORY_FORMAT_CSV} (mill job-card layout)")
-
-    validate_dataset(df)
-    write_summary_tables(df)
-    print(f"[generator] wrote summary statistics + correlation matrix to "
-          f"{os.path.relpath(C.TBL_DIR, C.ROOT)}")
-
-    print("\n[generator] mean adjustment factor by stage (lab dip = 1.000)")
-    for s in C.STAGES:
-        col = df[f"{s}_adj_factor"]
-        print(f"   {C.STAGE_LABELS[s]:<24s} {col.mean():.4f} "
-              f"[p5 {col.quantile(0.05):.3f}, p95 {col.quantile(0.95):.3f}]")
-
-    print("\n[generator] mean attempts by stage")
-    for s in C.STAGES:
-        print(f"   {C.STAGE_LABELS[s]:<24s} {df[f'{s}_trials'].mean():.2f}")
-
-    print("\n[generator] mean total %owf by depth class")
-    print(df.groupby("depth_class")[["labdip_total_owf", "bulk_total_owf"]]
-          .mean().round(4).to_string())
-    return df
+    """Compatibility entry point; import real job cards instead of simulating data."""
+    try:
+        from .factory_data import import_real_data
+    except ImportError:
+        from factory_data import import_real_data
+    return import_real_data()
 
 
 if __name__ == "__main__":

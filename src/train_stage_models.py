@@ -33,9 +33,11 @@ from sklearn.model_selection import train_test_split
 try:
     from . import config as C
     from . import ml_pipeline as M
+    from .factory_data import dataset_sha256
 except ImportError:
     import config as C
     import ml_pipeline as M
+    from factory_data import dataset_sha256
 
 
 def pick_champion() -> str:
@@ -44,10 +46,12 @@ def pick_champion() -> str:
     zoo = M.model_zoo(0)
     if os.path.exists(path):
         s = pd.read_csv(path)
-        s = s[s["track"] == "direct"].sort_values("recipe_rel_error_pct")
-        for name in s["model"]:
-            if name in zoo:
-                return name
+        if ("dataset_sha256" in s.columns
+                and s["dataset_sha256"].eq(dataset_sha256()).all()):
+            s = s[s["track"] == "direct"].sort_values("recipe_rel_error_pct")
+            for name in s["model"]:
+                if name in zoo:
+                    return name
     for fallback in ("CatBoost", "XGBoost", "LightGBM", "Random Forest"):
         if fallback in zoo:
             return fallback
@@ -67,7 +71,11 @@ def main() -> dict:
         np.arange(len(df)), test_size=C.TEST_SIZE,
         random_state=C.RANDOM_SEED, shuffle=True)
 
-    bundle = {"champion": champion, "stages": {}}
+    bundle = {
+        "champion": champion,
+        "dataset_sha256": dataset_sha256(),
+        "stages": {},
+    }
     report = []
     for stage in C.STAGES[1:]:
         X, cat_cols, num_cols = M.build_features(df, "labdip", stage)

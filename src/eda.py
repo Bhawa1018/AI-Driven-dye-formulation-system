@@ -478,11 +478,18 @@ def print_eda_summary(df: pd.DataFrame) -> None:
 
 
 def main() -> None:
+    df = load_master()
+    required = {"difficulty_score", "cost_of_poor_quality_usd",
+                "total_cost_actual_usd"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise RuntimeError(
+            "This legacy EDA expects synthetic-only fields "
+            f"{sorted(missing)}. It is not part of the real-data workflow.")
     print("=" * 78)
     print("STEP 2  Exploratory data analysis & publication figures")
     print("=" * 78)
     T.apply_theme()
-    df = load_master()
     print_eda_summary(df)
 
     for fn in (fig01_recipe_shift, fig02_correlation, fig03_trials,

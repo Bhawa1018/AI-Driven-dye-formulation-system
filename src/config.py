@@ -10,11 +10,8 @@ data without touching the modelling code.
 
 Sources / grounding
 -------------------
-* Scale-up stage ladder, machine names and the 5-stage recipe layout were taken
-  from the factory job-card workbook supplied with this project
-  (ZXCV-.123.xlsx, 87 columns, one row per job).
-* The 499-entry master shade dictionary (shade name / family / depth direction)
-  was taken from 500_Textile_Dyeing_Shades.xlsx.
+* Approved job-card records, shade codes, machine names and stage recipes are
+  imported from Data collection real.xlsx by src/factory_data.py.
 * Exhaustion / liquor-ratio theory follows the partition model for reactive
   dyeing of cellulose (see RESEARCH_PAPER.md Section 2).
 * Prices are indicative 2024-2025 South-Asian mill landed costs, in USD.
@@ -28,7 +25,7 @@ import os
 # 0. Reproducibility & dataset size
 # ---------------------------------------------------------------------------
 RANDOM_SEED = 20251001
-N_RECORDS = 8000          # master dataset size (brief asks for 5,000-10,000)
+N_RECORDS = 500            # current approved workbook size; import uses source row count
 TEST_SIZE = 0.20
 VAL_SIZE = 0.10           # carved out of the training partition
 
@@ -50,39 +47,39 @@ STAGE_LABELS = {
 # Batch weight (kg of dry fabric) sampling window per stage.
 STAGE_BATCH_KG = {
     "labdip": (0.01, 0.01),
-    "s1kg": (1.0, 1.0),
-    "s7kg": (7.0, 7.0),
-    "minibulk": (20.0, 75.0),
-    "bulk": (100.0, 500.0),
+    "s1kg": (0.96, 1.04),
+    "s7kg": (6.72, 7.28),
+    "minibulk": (24.0, 26.0),
+    "bulk": (100.0, 160.0),
 }
 
 # Liquor ratio (litres of bath per kg of fabric) window per stage. Contracts
 # monotonically with scale: the main driver of exhaustion change.
 STAGE_LIQUOR_RATIO = {
     "labdip": (20.0, 20.0),
-    "s1kg": (15.0, 20.0),
-    "s7kg": (12.0, 15.0),
-    "minibulk": (10.0, 12.0),
-    "bulk": (6.0, 10.0),
+    "s1kg": (25.0, 35.0),
+    "s7kg": (20.0, 30.0),
+    "minibulk": (15.0, 20.0),
+    "bulk": (8.0, 15.0),
 }
 
 # Mechanical agitation window (RPM / reel-speed proxy) per stage.
 STAGE_RPM = {
-    "labdip": (15, 20),
-    "s1kg": (18, 24),
-    "s7kg": (22, 28),
-    "minibulk": (24, 32),
-    "bulk": (26, 35),
+    "labdip": (30, 30),
+    "s1kg": (27, 35),
+    "s7kg": (30, 42),
+    "minibulk": (35, 45),
+    "bulk": (35, 50),
 }
 
 # Machines actually in use at each stage (names as per the factory workbook).
 STAGE_MACHINES = {
-    "labdip": ["Lab Beaker Dyer", "Infrared Lab Dyer", "Mathis Labomat"],
-    "s1kg": ["Sample Aventec", "Sample Jet 1 kg", "Sample Soft-flow 1 kg"],
-    "s7kg": ["Sample Tonello", "Sample Soft-flow Jet 7 kg", "Sample Aventec 7 kg"],
-    "minibulk": ["Bataji Soft-flow", "Soft-flow Jet 50 kg", "Thies Mini Jet"],
-    "bulk": ["Industrial Soft-flow Jet", "Aventec Bulk", "High-Capacity Winch",
-             "Thies Eco-Bloc"],
+    "labdip": ["Lab Dip (machine not recorded)"],
+    "s1kg": ["Sample Box Machine", "Sample 1 Kg Tonello Machine",
+             "Sample 1 Kg Aventec Machine"],
+    "s7kg": ["7 Kg Aventec Machine", "7 Kg Tonello Machine"],
+    "minibulk": ["Bataji Machine"],
+    "bulk": ["Tonello Machine", "Aventec Machine"],
 }
 
 # Machine running cost, USD per hour, by stage (occupancy cost of a trial).
@@ -119,17 +116,14 @@ STRUCTURE_GSM_RANGE = {
     "Fleece": (240, 320),
 }
 
-COMPOSITIONS = ["100% Cotton", "Cotton-Poly (60/40)", "Cotton-Poly (80/20)",
-                "Viscose", "Modal"]
-COMPOSITION_P = [0.46, 0.14, 0.16, 0.14, 0.10]
+COMPOSITIONS = ["100% Cotton", "Cotton-Spandex (97/3)", "Cotton-Spandex (98/2)"]
+COMPOSITION_P = [0.288, 0.354, 0.358]
 
 # Cellulosic fraction: only the cellulose takes the reactive dye.
 COMPOSITION_CELLULOSE_FRACTION = {
     "100% Cotton": 1.00,
-    "Cotton-Poly (60/40)": 0.60,
-    "Cotton-Poly (80/20)": 0.80,
-    "Viscose": 1.00,
-    "Modal": 1.00,
+    "Cotton-Spandex (97/3)": 0.97,
+    "Cotton-Spandex (98/2)": 0.98,
 }
 
 # Relative dye affinity / accessibility of the substrate. Above 1 means the
@@ -142,8 +136,8 @@ COMPOSITION_AFFINITY = {
     "Modal": 1.09,
 }
 
-PRETREATMENTS = ["Bleached", "Scoured", "Causticized", "Mercerized"]
-PRETREATMENT_P = [0.44, 0.26, 0.14, 0.16]
+PRETREATMENTS = ["Pre-treated", "Not pre-treated"]
+PRETREATMENT_P = [0.502, 0.498]
 
 # Mercerizing / causticizing swells the fibre and raises dye uptake.
 PRETREATMENT_AFFINITY = {
@@ -153,9 +147,15 @@ PRETREATMENT_AFFINITY = {
     "Mercerized": 1.11,
 }
 
-SPECIAL_FINISHES = ["None", "Enzyme Wash", "Silicone Softener", "Catanizing",
-                    "Peach Finish"]
-SPECIAL_FINISH_P = [0.52, 0.16, 0.14, 0.10, 0.08]
+SPECIAL_FINISHES = [
+    "None", "Enzyme Wash + Silicone Softener",
+    "Reactive Dye + 45 Min Enzyme Wash",
+    "Bio-Wash + Pigment Wash Effect",
+    "Reactive Dye + 45 Min Enzyme Wash + Combine Softner",
+    "Peach Finish + Silicone Touch", "Acid Wash Effect + Softener",
+    "Heavy Enzyme Stone Wash", "Resin Wash + Vintage Look",
+]
+SPECIAL_FINISH_P = [0.10, 0.14, 0.14, 0.14, 0.14, 0.11, 0.11, 0.11, 0.11]
 
 # ---------------------------------------------------------------------------
 # 3. Shade depth classes
@@ -170,9 +170,7 @@ DEPTH_OWF_RANGE = {
     "Extra Dark": (3.50, 7.00),
 }
 
-# The supplied shade dictionary uses 11 descriptive depth labels; map them onto
-# the 4 canonical classes. The en-dash in the source file is normalised to "-"
-# before lookup.
+# Canonical depth labels used by the real job-card importer.
 DEPTH_LABEL_MAP = {
     "very light": "Pastel/Light",
     "light": "Pastel/Light",
@@ -185,6 +183,8 @@ DEPTH_LABEL_MAP = {
     "light-dark": "Dark",
     "deep": "Extra Dark",
     "medium-deep": "Extra Dark",
+    "pastel/light": "Pastel/Light",
+    "extra dark": "Extra Dark",
 }
 
 # Salt (Glauber salt) g/L window by depth class: electrolyte demand rises with
@@ -211,6 +211,14 @@ DEPTH_SODA_G_L = {
 # partition/affinity constant used in the exhaustion model (larger K => higher
 # intrinsic substantivity => flatter response to liquor-ratio change).
 DYE_CLASSES = {
+    "Reactive": {
+        "p": 0.864, "temp_c": (60, 70), "time_min": (85, 105), "K": 13.0,
+        "trade_prefix": "REACTIVE",
+    },
+    "Pigment": {
+        "p": 0.136, "temp_c": (60, 70), "time_min": (85, 105), "K": 20.0,
+        "trade_prefix": "PIGMENT",
+    },
     "Reactive Vinyl Sulphone": {
         "p": 0.44, "temp_c": (58, 64), "time_min": (45, 75), "K": 11.0,
         "trade_prefix": "REMAZOL",
@@ -481,7 +489,8 @@ TBL_DIR = os.path.join(OUT_DIR, "tables")
 MODEL_DIR = os.path.join(OUT_DIR, "models")
 
 MASTER_CSV = os.path.join(ROOT, "textile_dyeing_scaleup_master.csv")
-SHADE_MASTER_CSV = os.path.join(DATA_DIR, "shade_master.csv")
+REAL_DATA_XLSX = os.path.join(ROOT, "Data collection real.xlsx")
+SHADE_MASTER_CSV = os.path.join(DATA_DIR, "real_shade_master.csv")
 FACTORY_FORMAT_CSV = os.path.join(DATA_DIR, "textile_dyeing_scaleup_factory_format.csv")
 
 for _d in (DATA_DIR, OUT_DIR, FIG_DIR, TBL_DIR, MODEL_DIR):
@@ -524,20 +533,9 @@ def write_csv(df, path: str, retries: int = 6, **kwargs) -> str:
 # ---------------------------------------------------------------------------
 # 12. Dataset location
 # ---------------------------------------------------------------------------
-MASTER_CSV_GZ = os.path.join(DATA_DIR, "textile_dyeing_scaleup_master.csv.gz")
-
-
 def master_path() -> str:
-    """
-    Where the master dataset actually is.
-
-    The full CSV is 8.7 MB and is produced locally by the generator; a gzipped
-    copy (3.1 MB) is what gets committed for deployment. pandas reads either
-    transparently, so callers just use this.
-    """
+    """Return the canonical dataset imported from the real factory workbook."""
     if os.path.exists(MASTER_CSV):
         return MASTER_CSV
-    if os.path.exists(MASTER_CSV_GZ):
-        return MASTER_CSV_GZ
     raise FileNotFoundError(
-        "Master dataset not found. Run: python src/data_generator.py")
+        "Real factory dataset not found. Run: python src/factory_data.py")

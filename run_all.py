@@ -3,8 +3,8 @@ run_all.py
 ==========
 Reproduce the entire study end to end, in order.
 
-    python run_all.py                 full run, with hyper-parameter search
-    python run_all.py --fast          skip the search (minutes instead of tens)
+    python run_all.py                 import real job cards and train models
+    python run_all.py --fast          skip hyper-parameter search
 
 Each step writes its own artefacts and can also be run on its own; this script
 only guarantees the ordering and reports what was produced.
@@ -23,11 +23,10 @@ import config as C                       # noqa: E402
 
 
 STEPS = [
-    ("1. Synthetic dataset generation", "data_generator", "main", {}),
-    ("2. Exploratory data analysis", "eda", "main", {}),
-    ("3-4. ML benchmark & validation", "ml_pipeline", "main", {"tune": True}),
-    ("   Per-stage production models", "train_stage_models", "main", {}),
-    ("5. Techno-economic analysis", "cost_benefit", "main", {}),
+    ("1. Import approved real factory job cards", "factory_data",
+     "import_real_data", {}),
+    ("2. Benchmark real-data models", "ml_pipeline", "main", {"tune": True}),
+    ("3. Train per-stage production models", "train_stage_models", "main", {}),
 ]
 
 

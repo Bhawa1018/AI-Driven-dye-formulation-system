@@ -4,6 +4,11 @@
 
 ---
 
+> **Historical draft:** This document and its reported metrics were written for
+> a synthetic dataset. The active project pipeline now uses approved records
+> from `Data collection real.xlsx`; this draft is not evidence or a report of
+> results from that real dataset.
+
 ## Abstract
 
 Laboratory dye recipes approved at 0.01 kg do not reproduce at production scale. Between the lab dip and a 100–500 kg bulk batch the liquor ratio contracts from roughly 1:20 to 1:8, equilibrium exhaustion rises, mechanical shear and wash-off conditions change, and the dyer closes the gap by iterative correction. The resulting right-first-time (RFT) rate at bulk is typically around 40%, and each shade consumes several corrective dyeings before sign-off.
