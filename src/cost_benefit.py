@@ -425,12 +425,19 @@ def fig11_savings(scen: pd.DataFrame, roll: dict) -> None:
 # 6. Main
 # ===========================================================================
 def main() -> dict:
+    df = pd.read_csv(C.master_path())
+    required = {"difficulty_score", "total_cost_actual_usd",
+                "cost_of_poor_quality_usd"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise RuntimeError(
+            "Cost-benefit analysis is disabled for the real workbook: it has no "
+            f"verified cost/rework fields ({', '.join(sorted(missing))}).")
     print("=" * 78)
     print("STEP 5  Techno-economic feasibility & cost-benefit analysis")
     print("=" * 78)
     T.apply_theme()
 
-    df = pd.read_csv(C.master_path())
     pred_path = os.path.join(C.TBL_DIR, "champion_test_predictions.csv")
     if not os.path.exists(pred_path):
         raise SystemExit("Champion predictions not found. Run: python src/ml_pipeline.py")

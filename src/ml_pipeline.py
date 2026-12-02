@@ -66,9 +66,11 @@ from sklearn.metrics import make_scorer
 try:
     from . import config as C
     from . import viz_theme as T
+    from .factory_data import dataset_sha256
 except ImportError:
     import config as C
     import viz_theme as T
+    from factory_data import dataset_sha256
 
 warnings.filterwarnings("ignore")
 
@@ -724,7 +726,7 @@ def fig07_model_comparison(summary: pd.DataFrame) -> None:
     T.titled(ax2, "Model benchmark: rework exposure",
              "Share of batches a model would send back for a second dyeing")
 
-    T.source_note(fig, "Held-out test set, 20% of 8,000 jobs. Recipe error is the "
+    T.source_note(fig, "Held-out test set from approved factory job cards. Recipe error is the "
                        "concentration-weighted relative error of the four-dye "
                        "recipe - the quantity that decides whether a batch is accepted.")
     fig.tight_layout()
@@ -816,6 +818,7 @@ def main(tune: bool = True) -> dict:
                 os.path.join(C.TBL_DIR, "model_benchmark_sequential_links.csv"))
     combined = pd.concat([direct["summary"], sequential["summary"]],
                          ignore_index=True)
+    combined["dataset_sha256"] = dataset_sha256()
     C.write_csv(combined.round(6),
                 os.path.join(C.TBL_DIR, "model_benchmark_summary.csv"))
 
@@ -825,28 +828,15 @@ def main(tune: bool = True) -> dict:
             "R2_dyes", "R2_trials"]
     print(combined[cols].round(4).to_string(index=False))
 
-    # --- how predictable is the trial count, really? -----------------------
-    j = direct["targets"].index("bulk_trials")
-    bound = attainable_r2_for_counts(
-        df["bulk_trials"].to_numpy(), df["difficulty_score"].to_numpy())
+    # --- report the observed trial counts without synthetic-process claims ---
     r2_got = float(direct["summary"].iloc[0]["R2_trials"])
-    print("\n--- Trial count: attainable vs achieved --------------------------")
-    print("  bulk_trials is generated as 1 + min(Poisson(lambda), cap), so only")
-    print("  the variance of the conditional mean is reducible at all.")
-    print(f"    attainable R2 (binned estimator) : {bound['binned']:.4f}")
-    print(f"    attainable R2 (moment estimator) : {bound['moment']:.4f}"
-          "   [biased low by the cap]")
-    print(f"    champion achieved R2             : {r2_got:.4f}")
-    print("  A single batch's count is therefore close to unpredictable; what")
-    print("  the platform shifts is the RATE, which Step 5 derives from recipe")
-    print("  accuracy rather than from this regression target.")
-    C.write_csv(pd.DataFrame([{
-        "target": "bulk_trials",
-        "attainable_r2_binned": bound["binned"],
-        "attainable_r2_moment": bound["moment"],
-        "achieved_r2": r2_got,
-        "variance_of_target": bound["var_y"],
-    }]).round(6), os.path.join(C.TBL_DIR, "trial_count_predictability.csv"))
+    print("\n--- Observed bulk trial counts -----------------------------------")
+    print(f"    held-out R2: {r2_got:.4f}")
+    trial_dist = (df["bulk_trials"].value_counts(normalize=True)
+                  .sort_index().rename_axis("bulk_trials")
+                  .rename("share").reset_index())
+    C.write_csv(trial_dist.round(6),
+                os.path.join(C.TBL_DIR, "bulk_trial_distribution.csv"))
 
     # ---- importance & explanation ----------------------------------------
     imp = feature_importance(direct, champion)
@@ -867,6 +857,7 @@ def main(tune: bool = True) -> dict:
         "targets": direct["targets"],
         "cat_cols": direct["cat_cols"],
         "num_cols": direct["num_cols"],
+        "dataset_sha256": dataset_sha256(),
     }, os.path.join(C.MODEL_DIR, "champion_direct.joblib"))
 
     pred = direct["preds"][champion]

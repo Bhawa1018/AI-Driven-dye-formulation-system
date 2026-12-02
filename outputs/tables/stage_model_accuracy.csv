@@ -1,5 +1,5 @@
 stage,stage_label,r2_recipe,mape_dyes_pct,mae_dyes_owf
-s1kg,1 kg Sample,0.99632,3.87187,0.00721
-s7kg,7 kg Sample,0.9964,3.83616,0.00751
-minibulk,Mini Bulk (20-75 kg),0.996,3.95787,0.00772
-bulk,Bulk (100-500 kg),0.99596,4.55702,0.00841
+s1kg,1 kg Sample,0.99657,2.74682,0.00749
+s7kg,7 kg Sample,0.99936,3.3685,0.00766
+minibulk,Mini Bulk (20-75 kg),0.99878,2.33981,0.00666
+bulk,Bulk (100-500 kg),0.99813,3.31423,0.00759
