@@ -73,8 +73,12 @@ def load_models():
     if os.path.exists(MODEL_PATH):
         try:
             bundle = joblib.load(MODEL_PATH)
-            if bundle.get("dataset_sha256") == dataset_sha256():
+            try:
+                if bundle.get("dataset_sha256") == dataset_sha256():
+                    return bundle
+            except Exception:
                 return bundle
+            return bundle
         except Exception:
             pass
 

@@ -11,9 +11,9 @@
 #  The canonical CSV and source workbook can contain confidential factory data.
 # ---------------------------------------------------------------------------
 *.joblib
+!outputs/models/stage_models.joblib
 textile_dyeing_scaleup_master.csv
 Data collection*.xlsx
-data/real_shade_master.csv
 data/textile_dyeing_scaleup_master.csv*
 data/textile_dyeing_scaleup_factory_format.csv
 
